@@ -17,12 +17,12 @@ Repo: https://github.com/gugugaga123i228-hub/svitlo-grafik.git
 Builds:
   - versionName: '1.3'
     versionCode: 4
-    commit: v1.3
+    commit: 55d0105cc7522abb7a646466d7682b6a63f1d8d6
     subdir: app
     gradle:
       - yes
 
 AutoUpdateMode: Version
-UpdateCheckMode: Tags
+UpdateCheckMode: RepoManifest
 CurrentVersion: '1.3'
 CurrentVersionCode: 4
