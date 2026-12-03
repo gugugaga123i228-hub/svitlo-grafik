@@ -1,0 +1,16 @@
+Free app with Ukrainian power outage schedules — no ads, no paid features, no trackers. The interface is in Ukrainian.
+
+<ul>
+<li>Add a place by address (town, street, house) — the outage group is detected automatically on the supplier's website</li>
+<li>Or add a place by group number</li>
+<li>Notification when your building is moved to another group</li>
+<li>Reminders 5–120 minutes before an outage, at the start of an outage and when power returns</li>
+<li>Alerts for tomorrow's schedule and schedule changes, quiet hours</li>
+<li>Automatic refresh every 15 minutes</li>
+<li>Hourly timeline for today and tomorrow, dashboard of all groups with statistics</li>
+<li>Free home screen widgets</li>
+</ul>
+
+Suppliers: DTEK (Kyiv, Kyiv region, Dnipropetrovsk, Odesa, Donetsk regions) and CEK (Dnipropetrovsk region).
+
+Unofficial; not affiliated with DTEK or CEK. Data comes from the operators' public websites.

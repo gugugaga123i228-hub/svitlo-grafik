@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Світло Графік</string>
+    <string name="widget_big_desc">Статус світла і графік на сьогодні та завтра</string>
+    <string name="widget_small_desc">Статус світла і шкала на сьогодні</string>
+    <string name="widget_big">Графік (великий)</string>
+    <string name="widget_small">Графік (компактний)</string>
+</resources>
