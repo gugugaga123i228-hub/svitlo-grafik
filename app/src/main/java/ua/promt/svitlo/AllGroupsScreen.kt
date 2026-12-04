@@ -109,7 +109,7 @@ fun AllGroupsScreen(vm: MainVM, now: ZonedDateTime, back: () -> Unit) {
             Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp),
         ) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Region.entries.forEach { r ->
+                Region.entries.filter { it.available }.sortedBy { it.area.ordinal }.forEach { r ->
                     FilterChip(
                         selected = r == region, onClick = { region = r; q = "" },
                         label = { Text(r.title) }, shape = RoundedCornerShape(50),
@@ -138,7 +138,8 @@ fun AllGroupsScreen(vm: MainVM, now: ZonedDateTime, back: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Text(
                 dayLong(date) + vm.updateLabel(region).let { if (it.isNotBlank()) " · ДТЕК оновив $it" else "" } +
-                    if (groups.isNotEmpty()) " · груп: ${groups.size}" else "",
+                    (if (groups.isNotEmpty()) " · груп: ${groups.size}" else "") +
+                    (vm.source(region)?.let { " · джерело: ${it.label}" } ?: ""),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             err?.let { Text("Помилка: $it", color = Pal.Off, style = MaterialTheme.typography.bodySmall) }

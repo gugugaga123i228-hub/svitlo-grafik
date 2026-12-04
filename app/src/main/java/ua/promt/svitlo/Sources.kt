@@ -3,6 +3,7 @@ package ua.promt.svitlo
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.io.File
@@ -12,24 +13,49 @@ import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-/** Єдина точка доступу до графіків різних постачальників (ДТЕК, ЦЕК). */
+/** Пункт вибору з довідника адрес (id для наступних запитів і назва). */
+data class Choice(val id: String, val label: String)
+
+/** Єдина точка доступу до графіків усіх постачальників. Джерела пробуються по черзі. */
 object Sources {
-    class Loaded(val fact: JSONObject, val streets: Any?)
+    class Loaded(val fact: JSONObject, val streets: Any?, val src: Src)
 
     suspend fun load(ctx: Context, r: Region): Loaded {
-        if (r.isCek) {
-            val fact = Cek.fact()
-            val loc = runCatching { Cek.locations(ctx, force = false) }.getOrNull()
-            return Loaded(fact, loc)
+        if (!r.available) throw DtekException(r.note ?: "графіків немає")
+        val errors = ArrayList<String>()
+        for (src in r.sources) {
+            try {
+                val l = when (src) {
+                    Src.DTEK_PAGE -> {
+                        val text = Dtek.page(ctx, r, fresh = true)
+                        val fact = (Sched.extract(text, "factLive") ?: Sched.extract(text, "fact")) as? JSONObject
+                            ?: throw DtekException("на сторінці немає графіка")
+                        Loaded(fact, Sched.extract(text, "streets"), src)
+                    }
+                    Src.CEK -> Loaded(Cek.fact(), runCatching { Cek.locations(ctx, force = false) }.getOrNull(), src)
+                    else -> {
+                        val fact = withContext(Dispatchers.IO) { Providers.fetch(src, r) }
+                        val streets = if (r.addr == Addr.CEK) runCatching { Cek.locations(ctx, force = false) }.getOrNull() else null
+                        Loaded(fact, streets, src)
+                    }
+                }
+                if (Sched.parseFact(l.fact).isEmpty()) throw DtekException("порожній графік")
+                Repo.setSource(ctx, r, src)
+                return l
+            } catch (e: Exception) {
+                errors += "${src.label}: ${e.message ?: e.javaClass.simpleName}"
+            }
         }
-        val text = Dtek.page(ctx, r, fresh = true)
-        val fact = (Sched.extract(text, "factLive") ?: Sched.extract(text, "fact")) as? JSONObject
-            ?: throw DtekException("на сторінці немає графіка")
-        return Loaded(fact, Sched.extract(text, "streets"))
+        throw DtekException(errors.joinToString("; "))
     }
 
-    suspend fun houses(ctx: Context, r: Region, city: String, street: String): List<House> {
-        if (r.isCek) return Cek.houses(ctx, city, street)
+    suspend fun houses(ctx: Context, r: Region, city: String, street: String): List<House> = when (r.addr) {
+        Addr.CEK -> Cek.houses(ctx, city, street)
+        Addr.DTEK -> dtekHouses(ctx, r, city, street)
+        else -> emptyList()
+    }
+
+    suspend fun dtekHouses(ctx: Context, r: Region, city: String, street: String): List<House> {
         val j = Dtek.homeNum(ctx, r, city, street)
         val data = j.optJSONObject("data") ?: throw DtekException("ДТЕК не повернув будинки")
         return data.keys().asSequence().filter { it != "-" && it.isNotBlank() }.map { k ->
@@ -38,13 +64,71 @@ object Sources {
         }.sortedWith(houseOrder).toList()
     }
 
-    suspend fun house(ctx: Context, r: Region, city: String, street: String, number: String): House? =
-        houses(ctx, r, city, street).firstOrNull { it.number == number }
+    /** Група конкретного будинку (для перевірки, чи не змінилась). */
+    suspend fun house(ctx: Context, r: Region, city: String, street: String, number: String): House? = when (r.addr) {
+        Addr.YASNO -> Yasno.resolveByNames(r, city, street, number)
+            ?: if (r.dtek != null) runCatching { dtekHouses(ctx, r, city, street) }.getOrNull()?.firstOrNull { it.number == number } else null
+        Addr.NONE -> null
+        else -> houses(ctx, r, city, street).firstOrNull { it.number == number }
+    }
 
     val houseOrder = Comparator<House> { a, b ->
         val na = a.number.takeWhile { it.isDigit() }.toIntOrNull() ?: Int.MAX_VALUE
         val nb = b.number.takeWhile { it.isDigit() }.toIntOrNull() ?: Int.MAX_VALUE
         if (na != nb) na.compareTo(nb) else a.number.compareTo(b.number)
+    }
+}
+
+/** Пошук адреси через відкритий API YASNO (Київ, Дніпропетровщина). */
+object Yasno {
+    private const val ADDR = "${Providers.YASNO}/addresses/v2"
+
+    private fun params(r: Region, vararg extra: Pair<String, String>): String {
+        val (reg, dso) = r.yasno!!
+        return (listOf("regionId" to reg.toString(), "dsoId" to dso.toString()) + extra)
+            .joinToString("&") { (k, v) -> k + "=" + URLEncoder.encode(v, "UTF-8") }
+    }
+
+    private fun choices(json: String): List<Choice> {
+        val a = runCatching { JSONArray(json) }.getOrNull() ?: return emptyList()
+        return (0 until a.length()).mapNotNull { i ->
+            val o = a.optJSONObject(i) ?: return@mapNotNull null
+            val id = o.opt("id")?.toString()?.takeIf { it.matches(Regex("\\d{1,12}")) } ?: return@mapNotNull null
+            Choice(id, o.optString("value").trim().take(120))
+        }
+    }
+
+    fun cities(r: Region, q: String): List<Choice> =
+        choices(Http.get("$ADDR/cities?" + params(r, "query" to q), "application/json"))
+
+    fun streets(r: Region, cityId: String?, q: String): List<Choice> =
+        choices(Http.get("$ADDR/streets?" + params(r, *listOfNotNull(cityId?.let { "cityId" to it }, "query" to q).toTypedArray()), "application/json"))
+
+    fun houses(r: Region, cityId: String?, streetId: String, q: String): List<Choice> =
+        choices(Http.get("$ADDR/houses?" + params(r, *listOfNotNull(cityId?.let { "cityId" to it }, "streetId" to streetId, "query" to q).toTypedArray()), "application/json"))
+
+    fun group(r: Region, cityId: String?, streetId: String, houseId: String): String? {
+        val o = JSONObject(Http.get("$ADDR/group?" + params(r, *listOfNotNull(cityId?.let { "cityId" to it }, "streetId" to streetId, "houseId" to houseId).toTypedArray()), "application/json"))
+        val g = o.optInt("group", 0)
+        val s = o.optInt("subgroup", 0)
+        return if (g in 1..99 && s in 1..9) "$g.$s" else null
+    }
+
+    /** Пошук слова для API: найдовше слово назви без «вул.», «м.» тощо. */
+    fun term(name: String): String =
+        name.replace(Regex("""^(м\.|смт\.?|с\.|сел\.|вул\.|вулиця|просп\.|пров\.|бульв\.|пл\.|узвіз|шосе)\s*""", RegexOption.IGNORE_CASE), "")
+            .split(Regex("[\\s,]+")).maxByOrNull { it.length }.orEmpty()
+
+    private fun same(a: String, b: String) = a.trim().lowercase().replace('’', '\'') == b.trim().lowercase().replace('’', '\'')
+
+    suspend fun resolveByNames(r: Region, city: String, street: String, number: String): House? = withContext(Dispatchers.IO) {
+        runCatching {
+            val cityId = if (r.hasCities) cities(r, term(city)).firstOrNull { same(it.label, city) }?.id ?: return@runCatching null else null
+            val st = streets(r, cityId, term(street)).firstOrNull { same(it.label, street) } ?: return@runCatching null
+            val h = houses(r, cityId, st.id, number.takeWhile { it.isDigit() }.ifEmpty { number }).firstOrNull { same(it.label, number) }
+                ?: return@runCatching null
+            group(r, cityId, st.id, h.id)?.let { House(number, listOf("GPV$it"), null) }
+        }.getOrNull()
     }
 }
 
@@ -57,7 +141,7 @@ object Cek {
     private const val BASE = "https://cek.dp.ua"
     private const val SCHEDULE = "$BASE/index.php/cpojivaham/vidkliuchennia/2-uncategorised/921-grafik-pogodinikh-vidklyuchen.html"
     private const val QUEUES = "$BASE/index.php/cpojivaham/pobutovi-spozhyvachi/viznachennya-chergy.html"
-    private const val UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36"
+    private const val UA = Http.UA
     private val UPD = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
 
     private fun http(url: String, form: List<Pair<String, String>>? = null): String {
@@ -128,7 +212,6 @@ object Cek {
         val data = JSONObject()
         val t = day(today) ?: throw DtekException("не вдалося прочитати графік ЦЕК")
         put(data, today, t)
-        // на завтра: порожня відповідь може означати «ще не опубліковано», тому додаємо лише якщо є записи
         runCatching { day(today.plusDays(1)) }.getOrNull()
             ?.takeIf { m -> m.values.any { it.isNotEmpty() } }
             ?.let { put(data, today.plusDays(1), it) }
@@ -140,8 +223,6 @@ object Cek {
         m.forEach { (q, ranges) -> groups.put("GPV$q", toHours(ranges)) }
         data.put(date.atStartOfDay(Sched.TZ).toEpochSecond().toString(), groups)
     }
-
-    // ---------- адреси ----------
 
     private fun file(ctx: Context) = File(ctx.filesDir, "cek_locations.json")
 

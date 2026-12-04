@@ -96,7 +96,7 @@ fun DetailScreen(vm: MainVM, id: String, now: ZonedDateTime, back: () -> Unit, g
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Text(
-                        p.region.supplier + if (p.byAddress) " · група з сайту ${p.region.short}" else "",
+                        p.region.supplier + (vm.source(p.region)?.let { " · дані: ${it.label}" } ?: ""),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

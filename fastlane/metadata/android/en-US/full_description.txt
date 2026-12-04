@@ -11,6 +11,6 @@ Free app with Ukrainian power outage schedules — no ads, no paid features, no 
 <li>Free home screen widgets</li>
 </ul>
 
-Suppliers: DTEK (Kyiv, Kyiv region, Dnipropetrovsk, Odesa, Donetsk regions) and CEK (Dnipropetrovsk region).
+Regions: Kyiv city and 14 oblasts (Kyiv, Dnipropetrovsk — DTEK and CEK, Odesa, Lviv, Mykolaiv, Ivano-Frankivsk, Rivne, Cherkasy, Zhytomyr, Zaporizhzhia, Chernivtsi, Poltava, Kharkiv, Kirovohrad).
 
 Unofficial; not affiliated with DTEK or CEK. Data comes from the operators' public websites.

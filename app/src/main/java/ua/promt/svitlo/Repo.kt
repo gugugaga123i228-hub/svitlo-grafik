@@ -150,6 +150,9 @@ object Repo {
     fun lastError(ctx: Context): String = p(ctx).getString("lastError", "") ?: ""
     fun setLastError(ctx: Context, e: String) { p(ctx).edit().putString("lastError", e).apply(); bump() }
 
+    fun source(ctx: Context, r: Region): Src? = p(ctx).getString("src_${r.key}", null)?.let { k -> Src.entries.firstOrNull { it.name == k } }
+    fun setSource(ctx: Context, r: Region, s: Src) = p(ctx).edit().putString("src_${r.key}", s.name).apply()
+
     fun nextCheck(ctx: Context): Long = p(ctx).getLong("nextCheck", 0)
     fun setNextCheck(ctx: Context, t: Long) = p(ctx).edit().putLong("nextCheck", t).apply()
 

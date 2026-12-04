@@ -133,7 +133,7 @@ fun HomeScreen(vm: MainVM, now: ZonedDateTime, go: (Scr) -> Unit) {
                     item {
                         val r = places.first().region
                         Text(
-                            "Дані з офіційного сайту ДТЕК · перевірено ${agoText(vm.fetchedAt(r))}" +
+                            "Дані з сайтів операторів мереж · перевірено ${agoText(vm.fetchedAt(r))}" +
                                 vm.updateLabel(r).let { if (it.isNotBlank()) "\nДТЕК оновив графік: $it" else "" },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

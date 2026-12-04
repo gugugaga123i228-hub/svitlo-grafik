@@ -1,1 +1,1 @@
-Ukrainian power outage schedules (DTEK, CEK): address, groups, alerts, widgets
+Ukrainian power outage schedules: 15 regions, address lookup, alerts, widgets

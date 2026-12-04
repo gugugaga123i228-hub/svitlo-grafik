@@ -1,8 +1,8 @@
 # Чернетка метаданих для https://gitlab.com/fdroid/fdroiddata (файл metadata/ua.promt.svitlo.yml)
 AntiFeatures:
   NonFreeNet:
-    en-US: Loads outage schedules from the DTEK and CEK websites.
-    uk: Завантажує графіки з сайтів ДТЕК і ЦЕК.
+    en-US: Loads outage schedules from websites, APIs and Telegram channels of Ukrainian grid operators (DTEK, YASNO, CEK, oblenergos).
+    uk: Завантажує графіки з сайтів, API і Telegram-каналів операторів мереж.
 Categories:
   - Science & Education
 License: MIT

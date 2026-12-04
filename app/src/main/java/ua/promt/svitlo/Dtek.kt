@@ -34,8 +34,7 @@ import kotlin.coroutines.resume
  * перевірку як справжній браузер, і запити робляться прямо зі сторінки.
  */
 object Dtek {
-    const val UA = "Mozilla/5.0 (Linux; Android 13; Redmi Note 11) AppleWebKit/537.36 " +
-        "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+    const val UA = Http.UA
     private const val MARK = "DisconSchedule.fact"
 
     private val cookies = java.net.CookieManager()
@@ -198,7 +197,6 @@ object Web {
         w.settings.javaScriptEnabled = true
         w.settings.domStorageEnabled = true
         w.settings.blockNetworkImage = true
-        w.settings.userAgentString = Dtek.UA
         w.addJavascriptInterface(Bridge(), "SvitloApp")
         w.webViewClient = WebViewClient()
         view = w

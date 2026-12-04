@@ -6,35 +6,148 @@ import org.json.JSONObject
 /** Область, у якій обирають постачальника. */
 enum class Area(val title: String) {
     KYIV_CITY("м. Київ"),
-    KYIV("Київська область"),
+    VINNYTSIA("Вінницька область"),
+    VOLYN("Волинська область"),
     DNIPRO("Дніпропетровська область"),
-    ODESA("Одеська область"),
     DONETSK("Донецька область"),
+    ZHYTOMYR("Житомирська область"),
+    ZAKARPATTIA("Закарпатська область"),
+    ZAPORIZHZHIA("Запорізька область"),
+    IVANO_FRANKIVSK("Івано-Франківська область"),
+    KYIV("Київська область"),
+    KIROVOHRAD("Кіровоградська область"),
+    LUHANSK("Луганська область"),
+    LVIV("Львівська область"),
+    MYKOLAIV("Миколаївська область"),
+    ODESA("Одеська область"),
+    POLTAVA("Полтавська область"),
+    RIVNE("Рівненська область"),
+    SUMY("Сумська область"),
+    TERNOPIL("Тернопільська область"),
+    KHARKIV("Харківська область"),
+    KHERSON("Херсонська область"),
+    KHMELNYTSKYI("Хмельницька область"),
+    CHERKASY("Черкаська область"),
+    CHERNIVTSI("Чернівецька область"),
+    CHERNIHIV("Чернігівська область"),
 }
 
-/** Оператор мереж (джерело графіка). Назва «Region» лишилась з першої версії, щоб не губити збережені дані. */
+/** Звідки береться графік. */
+enum class Src(val label: String, val official: Boolean = true) {
+    YASNO("API YASNO (ДТЕК)"),
+    DTEK_PAGE("сайт ДТЕК"),
+    MIRROR("відкрита копія графіка ДТЕК (outage-data-ua)", official = false),
+    CEK("сайт ЦЕК"),
+    LOE("API Львівобленерго"),
+    MYKOLAIV("API Миколаївобленерго"),
+    PRYKARPATTIA("API Прикарпаттяобленерго"),
+    RIVNE("сайт Рівнеобленерго"),
+    CHERKASY("сайт Черкасиобленерго"),
+    ZHYTOMYR("сайт Житомиробленерго"),
+    ZOE("сайт Запоріжжяобленерго"),
+    CHERNIVTSI("сайт Чернівціобленерго"),
+    POLTAVA("сайт Полтаваобленерго"),
+    KHARKIV_TG("Telegram-канал Харківобленерго"),
+    KIROVOHRAD_TG("Telegram-канали Кіровоградобленерго"),
+}
+
+/** Як знайти групу за адресою. */
+enum class Addr { NONE, DTEK, YASNO, CEK }
+
+private const val NOT_PUBLISHED = "Оператор не публікує графіків погодинних відключень у відкритому доступі."
+
+/**
+ * Оператор мереж (постачальник графіка). Назва «Region» лишилась з першої версії:
+ * ключі (key) зберігаються в даних користувача, їх не можна міняти.
+ */
 enum class Region(
     val key: String,
     val area: Area,
     val supplier: String,
-    val base: String,
-    val hasCities: Boolean,
-    val isCek: Boolean = false,
+    val short: String,
+    val site: String,
+    val sources: List<Src> = emptyList(),
+    val addr: Addr = Addr.NONE,
+    val hasCities: Boolean = true,
+    val dtek: String? = null,
+    val yasno: Pair<Int, Int>? = null,
+    val mirror: String? = null,
+    val note: String? = null,
 ) {
-    KYIV("kem", Area.KYIV_CITY, "ПрАТ «ДТЕК Київські електромережі»", "https://www.dtek-kem.com.ua", false),
-    KYIV_OBL("krem", Area.KYIV, "ПрАТ «ДТЕК Київські регіональні електромережі»", "https://www.dtek-krem.com.ua", true),
-    DNIPRO("dnem", Area.DNIPRO, "ПрАТ «ДТЕК Дніпровські електромережі»", "https://www.dtek-dnem.com.ua", true),
-    CEK("cek", Area.DNIPRO, "АТ «ЦЕК»", "https://cek.dp.ua", true, isCek = true),
-    ODESA("oem", Area.ODESA, "ПрАТ «ДТЕК Одеські електромережі»", "https://www.dtek-oem.com.ua", true),
-    DONETSK("dem", Area.DONETSK, "ПрАТ «ДТЕК Донецькі електромережі»", "https://www.dtek-dem.com.ua", true);
+    KYIV(
+        "kem", Area.KYIV_CITY, "ПрАТ «ДТЕК Київські електромережі»", "ДТЕК", "https://www.dtek-kem.com.ua/ua/shutdowns",
+        listOf(Src.YASNO, Src.MIRROR), Addr.YASNO, hasCities = false, dtek = "kem", yasno = 25 to 902, mirror = "kyiv",
+    ),
+    KYIV_OBL(
+        "krem", Area.KYIV, "ПрАТ «ДТЕК Київські регіональні електромережі»", "ДТЕК", "https://www.dtek-krem.com.ua/ua/shutdowns",
+        listOf(Src.DTEK_PAGE, Src.MIRROR), Addr.DTEK, dtek = "krem", mirror = "kyiv-region",
+    ),
+    DNIPRO(
+        "dnem", Area.DNIPRO, "ПрАТ «ДТЕК Дніпровські електромережі»", "ДТЕК", "https://www.dtek-dnem.com.ua/ua/shutdowns",
+        listOf(Src.YASNO, Src.DTEK_PAGE, Src.MIRROR), Addr.YASNO, dtek = "dnem", yasno = 3 to 301, mirror = "dnipro",
+    ),
+    CEK(
+        "cek", Area.DNIPRO, "АТ «ЦЕК»", "ЦЕК",
+        "https://cek.dp.ua/index.php/cpojivaham/vidkliuchennia/2-uncategorised/921-grafik-pogodinikh-vidklyuchen.html",
+        listOf(Src.YASNO, Src.CEK), Addr.CEK, yasno = 3 to 303,
+    ),
+    ODESA(
+        "oem", Area.ODESA, "ПрАТ «ДТЕК Одеські електромережі»", "ДТЕК", "https://www.dtek-oem.com.ua/ua/shutdowns",
+        listOf(Src.DTEK_PAGE, Src.MIRROR), Addr.DTEK, dtek = "oem", mirror = "odesa",
+    ),
+    DONETSK("dem", Area.DONETSK, "ПрАТ «ДТЕК Донецькі електромережі»", "ДТЕК", "https://www.dtek-dem.com.ua/ua/shutdowns", note = NOT_PUBLISHED),
+    LVIV("loe", Area.LVIV, "Львівобленерго", "ЛОЕ", "https://poweron.loe.lviv.ua", listOf(Src.LOE)),
+    MYKOLAIV("mkoe", Area.MYKOLAIV, "Миколаївобленерго", "МОЕ", "https://off.energy.mk.ua", listOf(Src.MYKOLAIV)),
+    IVANO_FRANKIVSK("pkoe", Area.IVANO_FRANKIVSK, "Прикарпаттяобленерго", "ПОЕ", "https://svitlo.oe.if.ua", listOf(Src.PRYKARPATTIA)),
+    RIVNE("roe", Area.RIVNE, "Рівнеобленерго", "РОЕ", "https://www.roe.vsei.ua/disconnections", listOf(Src.RIVNE)),
+    CHERKASY("choe", Area.CHERKASY, "Черкасиобленерго", "ЧОЕ", "https://www.cherkasyoblenergo.com", listOf(Src.CHERKASY)),
+    ZHYTOMYR("ztoe", Area.ZHYTOMYR, "Житомиробленерго", "ЖОЕ", "https://www.ztoe.com.ua/unhooking-search.php", listOf(Src.ZHYTOMYR)),
+    ZAPORIZHZHIA("zoe", Area.ZAPORIZHZHIA, "Запоріжжяобленерго", "ЗОЕ", "https://www.zoe.com.ua/outage/", listOf(Src.ZOE)),
+    CHERNIVTSI("cvoe", Area.CHERNIVTSI, "Чернівціобленерго", "ЧвОЕ", "https://oblenergo.cv.ua/shutdowns/", listOf(Src.CHERNIVTSI)),
+    POLTAVA("poe", Area.POLTAVA, "Полтаваобленерго", "ПолОЕ", "https://www.poe.pl.ua/disconnection/power-outages/", listOf(Src.POLTAVA)),
+    KHARKIV("khoe", Area.KHARKIV, "Харківобленерго", "ХОЕ", "https://t.me/s/kharkivenergy", listOf(Src.KHARKIV_TG)),
+    KIROVOHRAD("kroe", Area.KIROVOHRAD, "Кіровоградобленерго", "КОЕ", "https://kiroe.com.ua/electricity-blackout", listOf(Src.KIROVOHRAD_TG)),
+    VINNYTSIA(
+        "voe", Area.VINNYTSIA, "Вінницяобленерго", "ВОЕ", "https://disconnection.voe.com.ua/",
+        note = "Графік є лише на сайті disconnection.voe.com.ua, закритому від автоматичних запитів.",
+    ),
+    VOLYN(
+        "vol", Area.VOLYN, "Волиньобленерго", "ВолОЕ",
+        "https://energy.volyn.ua/spozhyvacham/perervy-u-elektropostachanni/hrafik-vidkliuchen/",
+        note = "Графік публікується лише картинкою — автоматично прочитати його поки не можна.",
+    ),
+    ZAKARPATTIA(
+        "zak", Area.ZAKARPATTIA, "Закарпаттяобленерго", "ЗкОЕ",
+        "https://zakarpat.energy/customers/break-in-electricity-supply/schedule/",
+        note = "Графік публікується лише картинкою — автоматично прочитати його поки не можна.",
+    ),
+    TERNOPIL(
+        "toe", Area.TERNOPIL, "Тернопільобленерго", "ТОЕ", "https://poweron.toe.com.ua",
+        note = "Графік показується лише для конкретної адреси на сайті оператора — підтримку додамо згодом.",
+    ),
+    KHMELNYTSKYI(
+        "hoe", Area.KHMELNYTSKYI, "Хмельницькобленерго", "ХмОЕ", "https://hoe.com.ua/page/pogodinni-vidkljuchennja",
+        note = "Графік публікується картинкою — автоматично прочитати його поки не можна.",
+    ),
+    SUMY(
+        "soe", Area.SUMY, "Сумиобленерго", "СОЕ", "https://www.soe.com.ua/consumers/shutdowns",
+        note = "Сумиобленерго закрив свій API для сторонніх застосунків. Графік — на сайті soe.com.ua.",
+    ),
+    CHERNIHIV(
+        "cgoe", Area.CHERNIHIV, "Чернігівобленерго", "ЧгОЕ", "https://chernihivoblenergo.com.ua/blackouts",
+        note = "Години відключень публікуються лише картинкою — автоматично прочитати їх поки не можна.",
+    ),
+    KHERSON("ksoe", Area.KHERSON, "Херсонобленерго", "ХсОЕ", "https://ksoe.com.ua", note = "Графік доступний лише в особистому кабінеті оператора."),
+    LUHANSK("leo", Area.LUHANSK, "Луганське енергетичне об'єднання", "ЛЕО", "", note = NOT_PUBLISHED);
 
-    /** Коротка назва для списків: область, а для не-ДТЕК — ще й постачальник. */
-    val title: String get() = if (isCek) "${area.title} · ЦЕК" else area.title
-    val short: String get() = if (isCek) "ЦЕК" else "ДТЕК"
+    val available: Boolean get() = sources.isNotEmpty()
+    val base: String get() = if (dtek != null) "https://www.dtek-$dtek.com.ua" else site
+    val siteUrl: String get() = site
+    val isCek: Boolean get() = this == CEK
 
-    val siteUrl: String get() =
-        if (isCek) "$base/index.php/cpojivaham/vidkliuchennia/2-uncategorised/921-grafik-pogodinikh-vidklyuchen.html"
-        else "$base/ua/shutdowns"
+    /** Назва для списків: область, а якщо в області кілька операторів — ще й оператор. */
+    val title: String
+        get() = if (entries.count { it.area == area } > 1) "${area.title} · $short" else area.title
 
     companion object {
         fun of(k: String?) = entries.firstOrNull { it.key == k } ?: KYIV

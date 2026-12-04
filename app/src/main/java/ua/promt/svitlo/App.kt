@@ -71,9 +71,46 @@ class MainVM(app: Application) : AndroidViewModel(app) {
 
     fun streets(r: Region) = Repo.streets(ctx, r)
 
+    /** Довідник вулиць із сайту ДТЕК (запасний пошук адреси, якщо YASNO недоступний). */
+    fun loadDtekStreets(r: Region, done: (String?) -> Unit) {
+        viewModelScope.launch {
+            done(runCatching {
+                val text = Dtek.page(ctx, r, fresh = true)
+                Sched.extract(text, "streets")?.let { Repo.saveStreets(ctx, r, it) } ?: throw DtekException("на сторінці немає вулиць")
+            }.exceptionOrNull()?.message)
+        }
+    }
+
+    fun dtekHouses(r: Region, city: String, street: String, done: (Result<List<House>>) -> Unit) {
+        viewModelScope.launch { done(runCatching { Sources.dtekHouses(ctx, r, city, street) }) }
+    }
+
     fun houses(r: Region, city: String, street: String, done: (Result<List<House>>) -> Unit) {
         viewModelScope.launch { done(runCatching { Sources.houses(ctx, r, city, street) }) }
     }
+
+    fun yasno(r: Region, kind: String, cityId: String?, streetId: String?, q: String, done: (Result<List<Choice>>) -> Unit) {
+        viewModelScope.launch {
+            val res = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                runCatching {
+                    when (kind) {
+                        "city" -> Yasno.cities(r, q)
+                        "street" -> Yasno.streets(r, cityId, q)
+                        else -> Yasno.houses(r, cityId, streetId ?: "", q)
+                    }
+                }
+            }
+            done(res)
+        }
+    }
+
+    fun yasnoGroup(r: Region, cityId: String?, streetId: String, houseId: String, done: (String?) -> Unit) {
+        viewModelScope.launch {
+            done(kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { Yasno.group(r, cityId, streetId, houseId) }.getOrNull() })
+        }
+    }
+
+    fun source(r: Region) = Repo.source(ctx, r)
 
     fun save(p: Place) {
         val place = if (p.id.isBlank()) p.copy(id = UUID.randomUUID().toString()) else p

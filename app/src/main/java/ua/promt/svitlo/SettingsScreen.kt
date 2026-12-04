@@ -89,14 +89,14 @@ fun SettingsScreen(vm: MainVM, back: () -> Unit) {
             }
 
             Section("Сповіщення про зміни") {
-                SwitchRow("Новий графік на завтра", "Коли ДТЕК опублікує графік", s.notifyTomorrow) {
+                SwitchRow("Новий графік на завтра", "Коли оператор опублікує графік", s.notifyTomorrow) {
                     set(s.copy(notifyTomorrow = it))
                 }
-                SwitchRow("Графік змінено", "Якщо ДТЕК змінив години на сьогодні/завтра", s.notifyChanges) {
+                SwitchRow("Графік змінено", "Якщо оператор змінив години на сьогодні/завтра", s.notifyChanges) {
                     set(s.copy(notifyChanges = it))
                 }
                 SwitchRow(
-                    "Змінилась група будинку", "Для адрес: ДТЕК переніс будинок в іншу групу", s.notifyGroupChange,
+                    "Змінилась група будинку", "Для адрес: оператор переніс будинок в іншу групу", s.notifyGroupChange,
                 ) { set(s.copy(notifyGroupChange = it)) }
             }
 
@@ -114,7 +114,7 @@ fun SettingsScreen(vm: MainVM, back: () -> Unit) {
                 SwitchRow(
                     "«Можливі» вважати відключенням", "Показувати жовті години червоними", s.maybeAsOff,
                 ) { set(s.copy(maybeAsOff = it)) }
-                Label("Перевіряти сайт ДТЕК у фоні кожні")
+                Label("Перевіряти графік у фоні кожні")
                 Chips(listOf(15, 30, 60, 120), { s.refreshMin == it }, { if (it < 60) "$it хв" else "${it / 60} год" }) {
                     set(s.copy(refreshMin = it))
                 }
@@ -267,8 +267,9 @@ fun SettingsScreen(vm: MainVM, back: () -> Unit) {
             }
 
             Text(
-                "Світло Графік 1.3 · без реклами і без платних функцій\nДані — з офіційних сайтів ДТЕК (Київ, Київщина, Дніпропетровщина, " +
-                    "Одещина, Донеччина). Застосунок неофіційний; у разі розбіжностей правильним є графік на сайті ДТЕК.",
+                "Світло Графік 2.0 · без реклами і без платних функцій\nДані — з сайтів, API і Telegram-каналів операторів мереж " +
+                    "(ДТЕК, ЦЕК та обленерго); для ДТЕК є запасне джерело — відкрита копія outage-data-ua. Застосунок неофіційний; " +
+                    "у разі розбіжностей правильним є графік оператора.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 20.dp, start = 6.dp, end = 6.dp),
